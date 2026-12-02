@@ -56,15 +56,23 @@ kotlin {
 }
 
 // Exact versions here are the *tested* ones, not a lock. Gradle treats a plain
-// `group:name:version` as a preference and resolves conflicts upward, so an app
-// that declares a newer Media3 still wins — the pin costs consumers nothing.
+// `group:name:version` as a preference and resolves conflicts upward, so when
+// the app or another plugin declares a newer Media3, the app ships that version
+// and this plugin runs against classes it was not compiled against.
 //
-// A floating range (`1.4.+`) would be worse than useless here: Media3 changed
+// That is NOT free. Transformer is @UnstableApi and breaks binary compatibility
+// between minor versions: Media3 1.9 removed the EditedMediaItemSequence
+// constructors that the 1.4.1 build called, so every Android compress crashed
+// with NoSuchMethodError once video_player_android 2.12.2 brought Media3 1.9.2
+// into the ScoreCat app. Keep this pin equal to the Media3 version the app
+// actually resolves, and re-run the device output checks whenever that changes.
+//
+// A floating range (`1.9.+`) would be worse than useless here: Media3 changed
 // `DefaultMuxer.Factory(long)` from a sample-interval timeout to a video
 // duration inside the 1.x line, which silently truncated every output to 30s.
 // That class of change compiles clean and passes unit tests, so builds must stay
 // reproducible and upgrades must be deliberate (CLAUDE.md §12.3).
-private val media3 = "1.4.1"
+private val media3 = "1.9.2"
 
 dependencies {
     // Google's official, hardware-accelerated transcoding pipeline. Media3

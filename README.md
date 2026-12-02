@@ -416,7 +416,7 @@ removes it from the component listing too:
 
 | Dependency | Version | Unshrunk size | Notes |
 |---|---|---|---|
-| `androidx.media3:media3-transformer` + `-effect`, `-common`, `-muxer` | 1.4.1 | ~3.4 MB of AARs including transitive ExoPlayer modules | The video pipeline. R8 removes a large share of this; measure your own release build |
+| `androidx.media3:media3-transformer` + `-effect`, `-common`, `-muxer` | 1.9.2 | ~3.4 MB of AARs including transitive ExoPlayer modules (measured at 1.4.1) | The video pipeline. R8 removes a large share of this; measure your own release build |
 | `androidx.core:core-ktx` | 1.15.0 | ~0.2 MB | Almost always already present — Flutter pulls `androidx.core` in |
 | `org.jetbrains.kotlinx:kotlinx-coroutines-android` | 1.8.1 | ~20 KB | Also usually already present |
 
