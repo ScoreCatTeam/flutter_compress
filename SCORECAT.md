@@ -11,5 +11,14 @@ Changes on top of upstream 2.0.1 (`446659d`), Android only (`android/src/main/ko
    H.264 request to HEVC-HDR on phones with an HEVC HDR encoder (e.g. Galaxy S26 10-bit HLG recordings).
 2. `SizeMath` sizes on display axes (rotation-aware), so portrait clips get a 720-pixel short side.
 3. The pre-cancel latch is re-checked after the job registers and before `transformer.start`.
+4. Media3 is pinned to **1.9.2**, the version the app resolves through `video_player_android` 2.12.2 (app 17.12.75 and
+   later). Media3 1.9 removed the `EditedMediaItemSequence` constructor the 1.4.1 build called, so every Android compress
+   in those builds crashed with `NoSuchMethodError` (`CompressionEngine.kt:318`). The engine now uses the deprecated
+   `EditedMediaItemSequence.Builder(item)`, the only 1.9 replacement that keeps the source's own tracks (the
+   non-deprecated builders force track types and add generated silence), reads `ExportResult.approximateDurationMs`,
+   and keeps the no-argument `DefaultMuxer.Factory()`, which since 1.9 writes through `InAppMp4Muxer` instead of the
+   platform `MediaMuxer`. **Whenever the app's resolved Media3 changes, move this pin to match and re-run the device
+   output checks**: Gradle resolves Media3 upward, so the app can run this plugin against a Media3 it was never
+   compiled or tested against.
 
 Context: ScoreCatTeam/scorecat-app#463 (Android score-video uploads). Upstream: https://github.com/chenkaiHere/flutter_compress (MIT).

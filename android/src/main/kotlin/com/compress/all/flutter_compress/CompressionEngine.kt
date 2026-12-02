@@ -131,9 +131,12 @@ class CompressionEngine(
                 id, buildEditedItem(path, config, dispW, dispH, tw, th), outFile, videoMime,
                 encoderSettings(config, videoMime, videoBps), config.notification,
             )
-            if (export.durationMs > 0) outDurationMs = export.durationMs
-            if (export.videoFrameCount > 0 && export.durationMs > 0) {
-                actualFrameRate = export.videoFrameCount * 1000.0 / export.durationMs
+            // Media3 1.9 renamed `durationMs` to `approximateDurationMs` (same value:
+            // the muxed track span) and deprecated the old field.
+            val exportMs = export.approximateDurationMs
+            if (exportMs > 0) outDurationMs = exportMs
+            if (export.videoFrameCount > 0 && exportMs > 0) {
+                actualFrameRate = export.videoFrameCount * 1000.0 / exportMs
             }
             actualHasAudio = export.audioMimeType != null
 
@@ -264,10 +267,13 @@ class CompressionEngine(
             .setAudioMimeType(MimeTypes.AUDIO_AAC)
             .setEncoderFactory(encoderFactory)
             // Use the default muxer factory. Its `long` overload is NOT a timeout:
-            // in Media3 1.4.x that parameter is `videoDurationMs`, so passing a
+            // since Media3 1.4.x that parameter is `videoDurationMs`, so passing a
             // "generous timeout" told the muxer the video was that many ms long
-            // and truncated every longer input to it. The no-arg constructor
-            // passes C.TIME_UNSET, i.e. "use the real duration".
+            // and truncated every longer input to it (1.9 deprecates the overload
+            // but it still means a duration). The no-arg constructor leaves the
+            // duration unset (C.TIME_UNSET), i.e. "use the real duration".
+            // Since 1.9 DefaultMuxer writes through Media3's InAppMp4Muxer rather
+            // than the platform MediaMuxer.
             .setMuxerFactory(DefaultMuxer.Factory())
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, result: ExportResult) {
@@ -315,10 +321,7 @@ class CompressionEngine(
                 }
                 return@post
             }
-            val composition = Composition.Builder(EditedMediaItemSequence(editedItem))
-                .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
-                .build()
-            transformer.start(composition, outFile.absolutePath)
+            transformer.start(singleItemComposition(editedItem), outFile.absolutePath)
             startProgressPolling(id, outFile)
         }
     }
@@ -431,3 +434,25 @@ class CompressionEngine(
         const val PRIORITY_NON_REALTIME = 1
     }
 }
+
+/**
+ * The one-item [Composition] every export runs.
+ *
+ * Media3 1.9 removed the `EditedMediaItemSequence` constructors, so the 1.4.1
+ * call `EditedMediaItemSequence(item)` is a NoSuchMethodError under 1.9. Of the
+ * replacements, only the deprecated `Builder(EditedMediaItem...)` keeps the 1.4
+ * track semantics: the output carries the source's own tracks, minus any the
+ * item removes. The non-deprecated `Builder(Set<trackType>)` and
+ * `withAudioAndVideoFrom()` *force* the listed tracks instead: list audio, and a
+ * `removeAudio` request or a source without audio gets a generated silent AAC
+ * track. Media3 still ships the deprecated builder (b/445884217 tracks its
+ * removal); a deliberate upgrade that drops it must choose track types here.
+ *
+ * HDR input is tone-mapped to SDR in OpenGL: Media3's default KEEP_HDR turns an
+ * H.264 request into HEVC-HDR on phones with an HEVC HDR encoder (SCORECAT.md).
+ */
+@Suppress("DEPRECATION")
+internal fun singleItemComposition(editedItem: EditedMediaItem): Composition =
+    Composition.Builder(EditedMediaItemSequence.Builder(editedItem).build())
+        .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+        .build()
