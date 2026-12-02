@@ -15,6 +15,7 @@ import androidx.media3.transformer.DefaultMuxer
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
+import androidx.media3.transformer.EncoderSelector
 import androidx.media3.transformer.EncoderUtil
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
@@ -220,7 +221,8 @@ class CompressionEngine(
      * 80 MB target could land near 20 MB. Quality modes stay VBR, where letting
      * the bitrate float with content is exactly the point.
      *
-     * Falls back to VBR when no encoder for [videoMime] advertises CBR.
+     * Falls back to VBR when no encoder Media3 would use for [videoMime] has CBR
+     * ([supportsCbr]).
      */
     private fun encoderSettings(
         config: CompressionConfig,
@@ -241,13 +243,6 @@ class CompressionEngine(
         builder.setEncoderPerformanceParameters(OPERATING_RATE_MAX, PRIORITY_NON_REALTIME)
         return builder.build()
     }
-
-    private fun supportsCbr(videoMime: String): Boolean =
-        EncoderUtil.getSupportedEncoders(videoMime).any { encoder ->
-            EncoderUtil.isBitrateModeSupported(
-                encoder, videoMime, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR,
-            )
-        }
 
     private suspend fun runTransformer(
         id: String,
@@ -434,6 +429,22 @@ class CompressionEngine(
         const val PRIORITY_NON_REALTIME = 1
     }
 }
+
+/**
+ * Whether the encoders Media3 will choose from offer constant bitrate.
+ *
+ * Media3's default selector uses hardware encoders only, as long as the phone has
+ * one, and an export fails with code 4003 when none of them has the requested
+ * bitrate mode. So ask the same list. Asking every encoder broke all compression on
+ * phones whose hardware H.264 encoder has no CBR (Galaxy A14/A15/A16 5G, Moto G 2025)
+ * once Android 15 gave the software encoder CBR.
+ */
+internal fun supportsCbr(videoMime: String): Boolean =
+    EncoderSelector.DEFAULT.selectEncoderInfos(videoMime).any { encoder ->
+        EncoderUtil.isBitrateModeSupported(
+            encoder, videoMime, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR,
+        )
+    }
 
 /**
  * The one-item [Composition] every export runs.

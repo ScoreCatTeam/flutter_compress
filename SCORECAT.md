@@ -20,5 +20,10 @@ Changes on top of upstream 2.0.1 (`446659d`), Android only (`android/src/main/ko
    platform `MediaMuxer`. **Whenever the app's resolved Media3 changes, move this pin to match and re-run the device
    output checks**: Gradle resolves Media3 upward, so the app can run this plugin against a Media3 it was never
    compiled or tested against.
+5. `supportsCbr` asks the encoders Media3 will choose from (`EncoderSelector.DEFAULT`: hardware ones, when the phone has
+   any) instead of every encoder on the phone. The app always passes `targetSizeMB`, so upstream requests constant bitrate
+   as soon as any H.264 encoder offers it, and the export fails with code 4003 when the hardware encoder doesn't. On the
+   Galaxy A14, A15 and A16 5G and the Moto G (2025) only the software encoder has constant bitrate, and only since
+   Android 15, so on those phones no video could be prepared at all.
 
 Context: ScoreCatTeam/scorecat-app#463 (Android score-video uploads). Upstream: https://github.com/chenkaiHere/flutter_compress (MIT).
